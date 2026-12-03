@@ -4051,7 +4051,11 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await expect(recovery).toHaveCount(0);
     if (viewport.width < 768) {
       const collapse = page.getByRole("button", { name: "Collapse sidebar", exact: true });
+      const expand = page.getByRole("button", { name: "Expand sidebar", exact: true });
+      // isVisible() does not wait, so wait until the reloaded sidebar renders in either state.
+      await expect(collapse.or(expand)).toBeVisible();
       if (await collapse.isVisible()) await collapse.click();
+      await expect(expand).toBeVisible();
     }
     await page.getByPlaceholder("e.g., Data Structures & Algorithms").fill("Fresh example");
     await page.getByRole("combobox").filter({ hasText: "Select level..." }).click();

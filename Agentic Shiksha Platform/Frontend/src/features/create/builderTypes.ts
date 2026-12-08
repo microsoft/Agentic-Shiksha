@@ -11,6 +11,7 @@ export interface CreateFormState {
   courseLevel: string;
   courseSpan: string;
   courseNotes: string;
+  teacherInstructions: string;
   courseCode: string;
   prerequisites: string[];
   courseUrls: Array<{ url: string; description?: string }>;
@@ -38,6 +39,7 @@ export function createEmptyCreateForm(): CreateFormState {
     courseLevel: "",
     courseSpan: "",
     courseNotes: "",
+    teacherInstructions: "",
     courseCode: "",
     prerequisites: [],
     courseUrls: [],

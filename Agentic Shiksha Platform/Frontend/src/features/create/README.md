@@ -10,6 +10,13 @@ Uploaded images take precedence; **Use initials** restores the initials without
 discarding their customization. The same controls are available when editing.
 Picture settings are saved with the course and used in the library and Course Info.
 
+**Teacher instructions** is an optional multiline field below Course Description
+(up to 10,000 characters). Use it for faculty preferences such as deriving formulas
+before applying them or giving hints before solutions. It is saved separately
+from the course description, then combined with the current description for the
+existing CACA and prompt-unifier flow. Course Companion does not edit this field.
+The draft survives navigation within the app and is cleared for a new TA.
+
 | Module | Purpose |
 | --- | --- |
 | [CreateView.tsx](CreateView.tsx) | Entry point for the flow; creates a single teaching assistant. |
@@ -99,6 +106,6 @@ Conversation history is scoped to the signed-in user in browser storage, with a
 separate draft/TA scope for automatic restoration, not a persisted Foundry
 conversation. File bytes and image preview URLs are not saved in this history.
 
-Because instructions and tool schemas are baked into a Foundry agent version at creation,
-what this flow submits is what the agent will keep — later prompt changes do not
-retroactively apply.
+Changing local prompt templates alone does not update an existing Foundry TA.
+The [edit flow](../edit/README.md) regenerates and updates that TA's instructions
+when the teacher saves relevant course or faculty-instruction changes.

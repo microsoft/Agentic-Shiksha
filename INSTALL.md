@@ -25,9 +25,9 @@ quote it in shell commands, editor tasks and external automation.
 ## Requirements
 
 - Git and a local clone/check-out of this repository.
-- Python **3.13.5** for the main API's Docker/local runtime; its CI also tests
-  Python 3.11 compatibility. The independent admin API retains its Python 3.11
-  Docker baseline. Use separate virtual environments for main and admin APIs;
+- Python **3.13.18** for the main API's Docker/local runtime; its CI also tests
+  Python 3.11 compatibility. The independent admin API uses Python **3.11.18**
+  for its Docker/local runtime and also tests 3.13.18. Use separate virtual environments for main and admin APIs;
   do not merge their requirements.
 - Node.js **22.12+ in the Node 22 line** and npm for both web apps. The main
   lockfile's Vite engine is `^20.19.0 || >=22.12.0`; Node 18 is too old. The CI
@@ -48,10 +48,23 @@ For only the outstanding Foundry and App Service inventory rows, use the
 dependencies and do not replace this application-installation guide.
 
 The commands below use **PowerShell**. Run each service in its own terminal,
-starting at the repository root. Select your Python 3.13.5 interpreter (or
-activate the existing Conda environment) before using `python` for the main API.
-The admin examples use `py -3.11`, the Windows Python launcher. Calling each
-virtual environment's executable directly avoids activation-policy issues.
+starting at the repository root. Select Python 3.13.18 before using `python` for
+the main API. The admin examples use `py -3.11`, the Windows Python launcher;
+verify that it selects 3.11.18, or use the selected uv-managed `python` instead.
+Calling each virtual environment's executable directly avoids activation-policy
+issues. Changing `.python-version` does not upgrade an existing environment.
+
+These are source-only CPython security releases. Use the supplied Docker images
+or uv-managed interpreters instead of expecting new python.org Windows installers.
+The pinned uv 0.13.4 predates these patches in its embedded download catalog.
+Install them using this pinned official Astral catalog, then run `uv sync` normally:
+
+```powershell
+$pythonCatalog = 'https://raw.githubusercontent.com/astral-sh/uv/5d50c01f2ea3066f698cc7b138863955ebf1ed9e/crates/uv-python-managed/download-metadata.json'
+uv python install 3.13.18 3.11.18 --python-downloads-json-url $pythonCatalog
+```
+
+The catalog supplies download hashes. Keep TLS verification enabled.
 
 ## Configuration safety
 
@@ -78,11 +91,15 @@ operations. Begin with its [.env.example](<Agentic Shiksha Platform/Backend/.env
 Set-Location -LiteralPath '.\Agentic Shiksha Platform\Backend'
 python -m venv .venv
 & '.\.venv\Scripts\python.exe' -m pip install --upgrade pip
-& '.\.venv\Scripts\python.exe' -m pip install -r requirements.txt
+& '.\.venv\Scripts\python.exe' -m pip install --require-hashes -r requirements.txt
 if (-not (Test-Path -LiteralPath '.env')) {
     Copy-Item -LiteralPath '.env.example' -Destination '.env'
 }
 ```
+
+Alternatively, with uv **0.13.4** installed, run `uv sync --locked --no-dev`
+from this service directory instead of the virtual-environment/pip steps.
+Both methods use `.venv`; copy and configure `.env` separately as above.
 
 Fill in the required server configuration before startup:
 
@@ -202,11 +219,15 @@ From repository root:
 Set-Location -LiteralPath '.\Admin-Dashboard\backend'
 py -3.11 -m venv .venv
 & '.\.venv\Scripts\python.exe' -m pip install --upgrade pip
-& '.\.venv\Scripts\python.exe' -m pip install -r requirements.txt
+& '.\.venv\Scripts\python.exe' -m pip install --require-hashes -r requirements.txt
 if (-not (Test-Path -LiteralPath '.env')) {
     Copy-Item -LiteralPath '.env.example' -Destination '.env'
 }
 ```
+
+Alternatively, with uv **0.13.4** installed, run `uv sync --locked --no-dev`
+from this service directory instead of the virtual-environment/pip steps.
+Keep this `.venv` separate from the main backend's environment.
 
 Configure `COSMOS_ENDPOINT`, `PROJECT_ENDPOINT` and `STORAGE_ACCOUNT_NAME` before
 importing the app. Chat/evaluation also require `AZURE_AI_PROJECT_ENDPOINT`, and
@@ -340,9 +361,22 @@ $env:PYTHON_DOTENV_DISABLED = '1'
 `PYTHON_DOTENV_DISABLED=1` alone is not sufficient: the placeholder environment
 block supplies the import-time variables. Run this in a dedicated test terminal,
 not the live API terminal. Numerical circuit tests can skip if ngspice is absent.
-Each Python service pins its runtime dependencies in its own `requirements.txt`;
-these manifests are not complete transitive lockfiles. Run
-`.\.venv\Scripts\python.exe -m pip check` after installing each service.
+Each Python service declares dependencies in its own `pyproject.toml` and locks
+the complete resolution in `uv.lock`. Its tracked `requirements.txt` is a generated
+runtime-only export, including transitive pins, distribution hashes and
+Python/platform markers; development tools are excluded. Both installation methods
+use that service's locked runtime versions. Run
+`.\.venv\Scripts\python.exe -m pip check` after a pip installation.
+
+After updating a service's manifest and lockfile, regenerate its pip export with
+uv **0.13.4**, from that backend directory:
+
+```powershell
+uv export --locked --no-dev --format requirements-txt --output-file requirements.txt
+```
+
+Commit the manifest, lockfile and regenerated export together. Do not edit the
+export by hand or combine the main and admin dependency lists.
 
 ### Admin frontend
 
@@ -411,6 +445,14 @@ Build only the services you need after their configuration is ready. These comma
 do not push images or deploy anything. Supply backend secrets at runtime through
 your approved secret/configuration mechanism. A host Azure CLI login is not
 automatically a credential inside a container.
+
+For backend security rebuilds, add `--pull --no-cache` to refresh base images and
+Debian package updates. The main image uses Debian 12; the admin image uses Debian
+13. Both install hash-verified runtime dependencies from their uv locks and exclude the dependency stage's uv,
+compiler tools and download caches. `--build-arg PIP_INDEX_URL=<APPROVED_INDEX_URL>`
+can select a reachable package mirror without weakening hashes or TLS checks.
+Build success does not replace scanning the image and verifying its deployed
+digest after an approved rollout.
 
 Frontend containers serve static output through Nginx on port 80. Their public
 settings are fixed at build time. See each service README for container-specific

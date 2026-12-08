@@ -38,7 +38,7 @@ class DirectoryService:
         )
         result = {
             "id": doc.get("id", ""), "userId": doc.get("userId", ""),
-            "name": doc.get("displayName") or doc.get("fullName", ""),
+            "name": doc.get("displayName") or doc.get("fullName") or doc.get("name", ""),
             "email": doc.get("email", ""), "role": doc.get("role", "student"),
             "status": doc.get("status", "invited"), "institute": doc.get("institute", ""),
             "department": doc.get("department", ""), "affiliations": doc.get("affiliations", []),

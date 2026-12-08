@@ -106,6 +106,7 @@ export function CreateView() {
   const courseLevel = createFormState.courseLevel;
   const courseSpan = createFormState.courseSpan;
   const courseNotes = createFormState.courseNotes;
+  const teacherInstructions = createFormState.teacherInstructions;
   const courseCode = createFormState.courseCode;
   const prerequisites = createFormState.prerequisites;
   const courseUrls = createFormState.courseUrls;
@@ -120,6 +121,7 @@ export function CreateView() {
   const setCourseLevel = (v: string) => updateForm("courseLevel", v);
   const setCourseSpan = (v: string) => updateForm("courseSpan", v);
   const setCourseNotes = (v: string) => updateForm("courseNotes", v);
+  const setTeacherInstructions = (v: string) => updateForm("teacherInstructions", v);
   const setCourseCode = (v: string) => updateForm("courseCode", v);
   const setPrerequisites = (v: string[] | ((prev: string[]) => string[])) =>
     setCreateFormState((prev) => ({
@@ -478,6 +480,7 @@ export function CreateView() {
         courseLevel,
         courseDuration: courseSpan,
         additionalContext,
+        teacherInstructions,
         courseCode: courseCode || undefined,
         prerequisites: prerequisites.length > 0 ? prerequisites : undefined,
         createdById: userId,
@@ -614,6 +617,8 @@ export function CreateView() {
       setCourseSpan={setCourseSpan}
       courseNotes={courseNotes}
       setCourseNotes={setCourseNotes}
+      teacherInstructions={teacherInstructions}
+      setTeacherInstructions={setTeacherInstructions}
       courseCode={courseCode}
       setCourseCode={setCourseCode}
       prerequisites={prerequisites}

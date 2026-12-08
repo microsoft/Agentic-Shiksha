@@ -20,7 +20,7 @@ from azure.ai.projects import AIProjectClient
 
 from admin_backend.integrations import logging_agent_tools as tools
 from admin_backend.core.log_safe import scrub
-from admin_backend.core.settings import get_chat_settings
+from admin_backend.core.settings import get_chat_settings, get_runtime_settings
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +31,9 @@ _credential = None
 def _get_credential():
     global _credential
     if _credential is None:
-        _credential = DefaultAzureCredential()
+        _credential = DefaultAzureCredential(
+            process_timeout=get_runtime_settings().azure_cli_timeout
+        )
     return _credential
 
 

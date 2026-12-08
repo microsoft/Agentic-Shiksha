@@ -38,7 +38,7 @@ Memory's `authoritative` mode must not inherit legacy `learned` claims as crossi
 ## Configuration
 
 `MemorySettings` uses `pydantic-settings`, now pinned in the service
-[requirements.txt](../requirements.txt). Follow the normal Python 3.13.5
+[requirements.txt](../requirements.txt). Follow the normal Python 3.13.18
 [service installation](../README.md#local-setup-powershell); there is no separate
 package installation or native executable for these settings.
 

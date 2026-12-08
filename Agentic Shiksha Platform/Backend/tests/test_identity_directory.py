@@ -269,13 +269,27 @@ def test_super_admin_directory_view_retains_all_fields(api):
 
 
 @pytest.mark.parametrize("new,affiliation,status", [(True, False, 201), (False, False, 200), (False, True, 200)])
-def test_invitation_preserves_status_and_permissive_schema(api, new, affiliation, status):
+@pytest.mark.parametrize(("names", "expected_name"), [
+    ({"name": "Invited Name"}, "Invited Name"),
+    ({"displayName": "", "fullName": "", "name": "Invited Name"}, "Invited Name"),
+    ({"displayName": None, "fullName": None, "name": "Invited Name"}, "Invited Name"),
+    ({"fullName": "Full Name", "name": "Invited Name"}, "Full Name"),
+    (
+        {"displayName": "Display Name", "fullName": "Full Name", "name": "Invited Name"},
+        "Display Name",
+    ),
+    ({}, ""),
+])
+def test_invitation_preserves_status_and_permissive_schema(
+    api, new, affiliation, status, names, expected_name,
+):
     sign_in(api, "admin")
-    api.store.invite_user.return_value = ({"id": "one", "name": "Stored"}, new, affiliation)
+    api.store.invite_user.return_value = ({"id": "one", **names}, new, affiliation)
     response = api.client.post("/api/directory", json={
         "email": "legacy-value", "role": "custom-role", "futureField": "ignored",
     })
     assert response.status_code == status
+    assert response.json()["name"] == expected_name
     assert response.json()["affiliationAdded"] is affiliation
     assert response.json()["alreadyExists"] is (not new and not affiliation)
     api.store.invite_user.assert_called_once_with(

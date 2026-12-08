@@ -17,7 +17,7 @@ from typing import Dict, Any, List, Optional
 from datetime import datetime, timezone
 
 from azure.identity import DefaultAzureCredential, AzureCliCredential
-from admin_backend.core.settings import get_evaluation_settings
+from admin_backend.core.settings import get_evaluation_settings, get_runtime_settings
 
 logger = logging.getLogger(__name__)
 
@@ -32,12 +32,16 @@ EVAL_MODEL = _settings.model_deployment
 def _get_credential():
     """Get Azure credential for evaluation."""
     try:
-        credential = DefaultAzureCredential()
+        credential = DefaultAzureCredential(
+            process_timeout=get_runtime_settings().azure_cli_timeout
+        )
         credential.get_token("https://cognitiveservices.azure.com/.default")
         return credential
     except Exception:
         logger.info("DefaultAzureCredential failed, falling back to AzureCliCredential")
-        return AzureCliCredential()
+        return AzureCliCredential(
+            process_timeout=get_runtime_settings().azure_cli_timeout
+        )
 
 
 def _retrieve_context_from_search(

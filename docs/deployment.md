@@ -205,8 +205,9 @@ frontend reads the server's memory configuration, not a separate Vite opt-in.
    [release verification record](../RELEASE_NOTES.md#release-verification-record)
    with actual evidence. Documentation edits and local builds stay Unreleased.
 
-Current [CI](../.github/workflows/ci.yml) builds the main service images only;
-a successful run is not evidence that the admin images were built. If Docker or
+Current [CI](../.github/workflows/ci.yml) builds all four service images, but does
+not publish or deploy them. Security rebuilds must use `--pull --no-cache` to
+refresh base images and OS updates, then scan the resulting image. If Docker or
 a required integration is unavailable, record that gate as unverified rather
 than marking the release ready.
 

@@ -712,6 +712,7 @@ export function regenerateAndUpdateAgent(
     courseLevel?: string;
     courseDuration?: string;
     additionalContext?: string;
+    teacherInstructions?: string;
     courseUrls?: string[];
     model?: string;
   }
@@ -2075,6 +2076,7 @@ export type AgentSetupDetails = {
   courseLevel: string;
   courseDuration: string;
   additionalContext: string;
+  teacherInstructions?: string;
   courseCode?: string;
   prerequisites?: string[];
   textbooks?: Array<{ id: string; name: string; edition: string; authors?: string[]; type: string; description?: string; }>;
@@ -2209,6 +2211,7 @@ export async function createAgentAsync(params: {
   courseLevel?: string;
   courseDuration?: string;
   additionalContext?: string;
+  teacherInstructions?: string;
   model?: string;
   createdById?: string;
   createdByName?: string;

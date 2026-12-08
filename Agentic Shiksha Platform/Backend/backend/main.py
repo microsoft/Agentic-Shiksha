@@ -49,14 +49,14 @@ import functools
 import queue
 from docx import Document
 
-from pydantic import BaseModel, ValidationError, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 # ---------- Azure SDK ----------
 from azure.ai.projects import AIProjectClient
 from azure.core.exceptions import AzureError, HttpResponseError
 
 # ---------- Your modules ----------
-from utils.prompt_unifier import unify_agent_prompts
+from utils.prompt_unifier import combine_course_context, unify_agent_prompts
 from base_agents.agent_manager import BaseAgentManager
 
 # ---------- Agent modules (AIProjectClient with MCP support) ----------
@@ -544,6 +544,7 @@ class AgentSetupDetails(BaseModel):
     courseLevel: str
     courseDuration: str
     additionalContext: str
+    teacherInstructions: str = Field(default="", max_length=10000)
     courseCode: Optional[str] = None
     prerequisites: Optional[List[str]] = None
     textbooks: Optional[List[Dict[str, Any]]] = None
@@ -588,6 +589,7 @@ def _load_setup_json(agent_id: str) -> dict | None:
         metadata = meta.get("metadata") or {}
         if "agentAvatar" in metadata:
             data["agentAvatar"] = metadata["agentAvatar"]
+        data.setdefault("teacherInstructions", metadata.get("teacherInstructions", ""))
         return data
 
     # 1. Blob storage (primary)
@@ -615,6 +617,7 @@ def _load_setup_json(agent_id: str) -> dict | None:
             "courseCode": meta.get("courseCode", ""),
             "prerequisites": meta.get("prerequisites", []),
             "additionalContext": meta.get("additionalContext", ""),
+            "teacherInstructions": (meta.get("metadata") or {}).get("teacherInstructions", ""),
             "vectorStoreId": meta.get("vectorStoreId") or meta.get("indexName", ""),
             "indexName": meta.get("indexName", ""),
             "knowledgeUrls": [],
@@ -1526,6 +1529,7 @@ async def regenerate_agent_prompt(agent_id: str, payload: Dict[str, Any]):
         courseLevel: str (optional)
         courseDuration: str (optional)
         additionalContext: str (optional)
+        teacherInstructions: str (optional) - faculty instructions, separate from course context
         courseUrls: list[str] (optional) - teacher-curated URLs
         model: str (optional) - model deployment name to update
     """
@@ -1543,19 +1547,27 @@ async def regenerate_agent_prompt(agent_id: str, payload: Dict[str, Any]):
     logger.info(f"[Regenerate] Regenerating prompt for agent '{scrub(agent_id)}' — course: {scrub(course_name)}")
     
     try:
+        setup_data = _load_setup_json(agent_id)
+        teacher_instructions = payload.get(
+            "teacherInstructions", (setup_data or {}).get("teacherInstructions", "")
+        )
+        if not isinstance(teacher_instructions, str) or len(teacher_instructions) > 10000:
+            raise HTTPException(status_code=422, detail="teacherInstructions must be text of at most 10000 characters")
+        generation_context = combine_course_context(course_description, teacher_instructions)
+
         # Step 1: Call CACA meta-agent for teaching assistant specification
         logger.info(f"[Regenerate] Step 1: Generating course specification via CACA...")
         course_desc, course_prompt, course_starters = await call_meta_agent_for_prompt(
             course_name=course_name,
             course_level=course_level,
             course_duration=course_duration,
-            course_description=course_description,
+            course_description=generation_context,
             prerequisites=prerequisites,
         )
         logger.info(f"[Regenerate] Course specification: {len(course_prompt)} chars")
         
         # Step 2: Build enhanced context with teacher-curated URLs if provided
-        enhanced_context = course_description or ""
+        enhanced_context = generation_context
         if course_urls:
             urls_section = "\n\n## Teacher-Curated Web Resources (STRICT)\n"
             urls_section += "The teacher has provided the following URLs as the ONLY approved external web sources:\n"
@@ -1629,6 +1641,7 @@ async def regenerate_agent_prompt(agent_id: str, payload: Dict[str, Any]):
                 description=course_desc,
                 conversation_starters=(course_starters or None),
                 additional_context=course_description,
+                metadata={"teacherInstructions": teacher_instructions},
             )
             logger.info(f"[Regenerate] ✓ Updated Cosmos DB metadata for '{scrub(agent_id)}'")
         except Exception as meta_err:
@@ -1637,7 +1650,6 @@ async def regenerate_agent_prompt(agent_id: str, payload: Dict[str, Any]):
         
         # Step 7: Update setup.json with regenerated description and conversation starters
         try:
-            setup_data = _load_setup_json(agent_id)
             if setup_data:
                 setup_data["agentDescription"] = course_desc
                 # Preserve existing conversation starters when CACA returns none.
@@ -1647,6 +1659,7 @@ async def regenerate_agent_prompt(agent_id: str, payload: Dict[str, Any]):
                 setup_data["courseLevel"] = course_level
                 setup_data["courseDuration"] = course_duration
                 setup_data["additionalContext"] = course_description
+                setup_data["teacherInstructions"] = teacher_instructions
                 _save_setup_json(agent_id, setup_data)
                 logger.info(f"[Regenerate] ✓ Updated setup.json for '{scrub(agent_id)}'")
         except Exception as setup_err:
@@ -1665,6 +1678,8 @@ async def regenerate_agent_prompt(agent_id: str, payload: Dict[str, Any]):
             "exam_prompt_length": 0,
         }
         
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Regenerate] Failed to regenerate prompt for agent '{scrub(agent_id)}': {scrub(e)}", exc_info=True)
         raise HTTPException(
@@ -6555,13 +6570,20 @@ def save_agent_setup_endpoint(details: AgentSetupDetails):
     """Save agent setup details to blob storage."""
     agent_id = details.agentId
     setup_data = details.model_dump()
+    previous = _load_setup_json(agent_id) or {}
+    metadata = {}
     if "agentAvatar" in details.model_fields_set:
-        updated = update_agent_metadata(agent_id, metadata={"agentAvatar": setup_data["agentAvatar"]})
+        metadata["agentAvatar"] = setup_data["agentAvatar"]
+    else:
+        setup_data["agentAvatar"] = previous.get("agentAvatar")
+    if "teacherInstructions" in details.model_fields_set:
+        metadata["teacherInstructions"] = details.teacherInstructions
+    else:
+        setup_data["teacherInstructions"] = previous.get("teacherInstructions", "")
+    if metadata:
+        updated = update_agent_metadata(agent_id, metadata=metadata)
         if updated is None:
             raise HTTPException(status_code=404, detail="Teaching assistant metadata not found")
-    else:
-        previous = _load_setup_json(agent_id) or {}
-        setup_data["agentAvatar"] = previous.get("agentAvatar")
     _save_setup_json(agent_id, setup_data)
     _invalidate_agent_list_caches(invalidate_teacher_scope=False)
     logger.info(f"Saved setup details for agent {scrub(agent_id)}")

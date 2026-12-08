@@ -98,6 +98,14 @@ def get_safety_guardrails_prompt() -> str:
 
 # ===================== Prompt Unification =====================
 
+def combine_course_context(
+    additional_context: Optional[str], teacher_instructions: str = ""
+) -> str:
+    context = additional_context or ""
+    if not teacher_instructions.strip():
+        return context
+    return f"{context}\n\n## Teacher Instructions\n\n{teacher_instructions.strip()}".strip()
+
 
 UNIFIED_PROMPT_TEMPLATE = """
 # {course_name} - Course Assistant

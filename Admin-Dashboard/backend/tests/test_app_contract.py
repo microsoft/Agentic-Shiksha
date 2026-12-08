@@ -191,9 +191,22 @@ def test_attachment_stream_preserves_media_type_and_headers(admin_services):
 @pytest.mark.parametrize(("is_new", "affiliation_added", "status"), [
     (True, False, 201), (False, True, 200), (False, False, 200),
 ])
-def test_directory_invitation_status_and_flags(admin_services, is_new, affiliation_added, status):
+@pytest.mark.parametrize(("names", "expected_name"), [
+    ({"name": "Invited Name"}, "Invited Name"),
+    ({"displayName": "", "fullName": "", "name": "Invited Name"}, "Invited Name"),
+    ({"displayName": None, "fullName": None, "name": "Invited Name"}, "Invited Name"),
+    ({"fullName": "Full Name", "name": "Invited Name"}, "Full Name"),
+    (
+        {"displayName": "Display Name", "fullName": "Full Name", "name": "Invited Name"},
+        "Display Name",
+    ),
+    ({}, ""),
+])
+def test_directory_invitation_status_and_flags(
+    admin_services, is_new, affiliation_added, status, names, expected_name,
+):
     admin_services.queries.invite_user.return_value = (
-        {"id": "user-test", "email": "user@example.com", "fullName": "Example"},
+        {"id": "user-test", "email": "user@example.com", **names},
         is_new, affiliation_added,
     )
     with TestClient(create_app(admin_services)) as client:
@@ -201,7 +214,7 @@ def test_directory_invitation_status_and_flags(admin_services, is_new, affiliati
     assert response.status_code == status
     assert response.json()["affiliationAdded"] is affiliation_added
     assert response.json()["alreadyExists"] is (not is_new and not affiliation_added)
-    assert response.json()["name"] == "Example"
+    assert response.json()["name"] == expected_name
 
 
 def test_directory_and_course_business_errors_keep_http_statuses(admin_services):

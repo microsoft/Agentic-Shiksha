@@ -36,24 +36,37 @@ main API is available on the next reload. The admin editor uses the main API's
 authenticated, revision-checked `/api/agents/{agent_id}/placement` endpoints;
 placement changes do not modify membership arrays or grant student access.
 
-The [Dockerfile](Dockerfile) uses `python:3.11-slim`, making Python **3.11.x**
-the documented service baseline. There is no admin `requires-python` manifest
-declaring a broader supported range or a pinned patch release. Keep this
+The [Dockerfile](Dockerfile) uses `python:3.11.18-slim-trixie`, making Python **3.11.18**
+on Debian 13 the deployment baseline. [pyproject.toml](pyproject.toml) declares Python
+3.11 through 3.13 support. Keep this
 environment separate from the main backend: the services have independent
 dependency lists and different constraints.
-Clean installation is also verified on local **Python 3.13.5**. With that
-environment activated, use `python` in place of `py -3.11` below.
+CI also covers **Python 3.13.18**. With the selected environment activated, use
+`python` in place of `py -3.11` below. Verify the patch version rather than assuming
+an existing launcher/environment was upgraded; see the [interpreter setup](../../INSTALL.md#requirements).
 
-[requirements.txt](requirements.txt) pins the service's runtime dependencies,
-with no prerelease pins. Projects uses stable `2.4.0`, the latest stable compatible
+[pyproject.toml](pyproject.toml) and [uv.lock](uv.lock) are the canonical dependency
+manifest and complete lockfile. [requirements.txt](requirements.txt) is their
+runtime-only pip export, including transitive pins, distribution hashes and
+Python/platform markers. It preserves the locked `oauthlib` constraint and
+excludes development tools such as pytest. Keep this service's dependencies
+separate from the main backend.
+
+Regenerate the export with uv **0.13.4** from this backend directory after
+updating the manifest and lockfile; commit all three files together:
+
+```powershell
+uv export --locked --no-dev --format requirements-txt --output-file requirements.txt
+```
+
+Do not edit the generated requirements by hand. Projects uses stable `2.4.0`, the latest stable compatible
 with the pinned OpenAI 2.x client; Projects `2.5.0` and later require OpenAI 3.x.
 Search uses stable `12.0.0`: this service uses document search, not the main API's
 preview knowledge-base output modes. OpenAI is
 explicit because Foundry's `get_openai_client()` requires it. Azure Core, Pydantic
 and Starlette are also declared directly rather than relying on other packages to
 install the APIs imported by this service. `pydantic-settings` is a direct runtime
-dependency for this service's independent configuration boundary. These are runtime pins, not a complete
-transitive lockfile, and they do not include pytest.
+dependency for this service's independent configuration boundary.
 
 Chat, research and tool-result follow-ups send Foundry's current
 `agent_reference` request property, never the deprecated `agent` property.
@@ -65,10 +78,14 @@ From the repository root in PowerShell, for a new service environment:
 ```powershell
 Set-Location '.\Admin-Dashboard\backend'
 py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r .\requirements.txt
+.\.venv\Scripts\python.exe -m pip install --require-hashes -r .\requirements.txt
 .\.venv\Scripts\python.exe -m pip check
 if (-not (Test-Path '.\.env')) { Copy-Item '.\.env.example' '.\.env' }
 ```
+
+Alternatively, with uv **0.13.4** installed, use `uv sync --locked --no-dev`
+from this backend directory instead of the virtual-environment/pip steps.
+Both methods use `.venv`; environment configuration is still required.
 
 Populate the required settings below using approved development resources.
 Copying the value-free example alone is insufficient.
@@ -159,7 +176,7 @@ never copy real `.env` values, credentials or student records into the repositor
 | `AZURE_EVAL_MODEL` | Required for enabled/manual evaluation only | Explicit model **deployment** identifier in the configured project |
 | `EVAL_ENABLED` | `false` | Opt-in periodic evaluation; standard boolean values accepted |
 | `EVAL_INTERVAL_SECONDS`, `EVAL_LOOKBACK_HOURS`, `EVAL_BATCH_LIMIT` | `5`, `24`, `50` | Periodic evaluator scheduling and batch limits |
-| `AZURE_CLI_TIMEOUT` | `60` | Standalone research credential fallback timeout |
+| `AZURE_CLI_TIMEOUT` | `60` | Developer-credential subprocess timeout across all admin integrations, including CLI fallbacks |
 | `ALLOWED_ORIGINS` | Required comma-separated HTTP(S) origins, without wildcard, credentials or paths | Credentialed CORS; no localhost fallback |
 | `DASHBOARD_PORT` | `8050` | Direct `main.py` launch only |
 
@@ -242,10 +259,17 @@ other infrastructure creation live in the
 Do not duplicate those resource or managed-identity commands here, and establish
 the private admin access boundary before supplying live runtime settings.
 
-The Docker build installs this directory's `requirements.txt`, exposes 8050 and
-runs `main:app`. Its configurable `PIP_INDEX_URL` build argument defaults to a
-corporate package mirror; choose an approved reachable registry for your
-environment. [.dockerignore](.dockerignore) excludes local environments and real
+The Docker build checks and exports this directory's `uv.lock` with uv, then
+installs its runtime-only export using `uv pip sync --require-hashes --strict`.
+It exposes 8050 and runs `main:app`. The Debian 13 base receives available OS
+updates; the final stage copies only the application virtual environment from
+the dependency stage, not its uv installation or download cache.
+Unused global pip/setuptools/wheel tools are removed from the runtime image;
+application dependency changes require rebuilding the image.
+The `PIP_INDEX_URL` build argument defaults to public PyPI; use an approved mirror
+when the build network cannot reach it. Hash verification remains required.
+Use `docker build --pull --no-cache` for security rebuilds and scan the resulting
+image before release. [.dockerignore](.dockerignore) excludes local environments and real
 `.env` files; runtime configuration must be supplied separately.
 This Dockerfile declares no Poppler, TeX or ngspice system installation; those
 native-tool requirements belong to the main backend's document/diagram/circuit

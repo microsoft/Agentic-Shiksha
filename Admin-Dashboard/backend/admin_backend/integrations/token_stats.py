@@ -12,7 +12,7 @@ from collections import defaultdict
 from azure.identity import DefaultAzureCredential
 from azure.ai.projects import AIProjectClient
 from azure.core.rest import HttpRequest
-from admin_backend.core.settings import get_foundry_settings
+from admin_backend.core.settings import get_foundry_settings, get_runtime_settings
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +27,9 @@ MAX_PAGES = 50   # Hard cap: 50 pages × 100 = 5000 responses max
 
 
 def _get_client() -> AIProjectClient:
-    credential = DefaultAzureCredential()
+    credential = DefaultAzureCredential(
+        process_timeout=get_runtime_settings().azure_cli_timeout
+    )
     return AIProjectClient(endpoint=PROJECT_ENDPOINT, credential=credential)
 
 

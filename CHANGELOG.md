@@ -43,6 +43,8 @@ explicitly verified.
 
 ### Fixed
 
+- Add User returns the saved invitation name immediately in both directory APIs,
+  so the directory no longer requires a follow-up edit to display it.
 - First conversation starters are editable and reorderable, with deletion subject
   to the existing minimum count rather than an implicit first-item lock.
 - Valid slide events no longer fail artifact validation because of SSE transport

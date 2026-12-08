@@ -14,7 +14,7 @@ from azure.cosmos import CosmosClient
 from azure.identity import DefaultAzureCredential, AzureCliCredential
 from admin_backend.core.log_safe import scrub
 from admin_backend.core.dashboard_cache import cached_view, invalidates_views
-from admin_backend.core.settings import get_cosmos_settings
+from admin_backend.core.settings import get_cosmos_settings, get_runtime_settings
 
 logger = logging.getLogger(__name__)
 
@@ -57,11 +57,15 @@ def _init() -> None:
 
         # Auth – try DefaultAzureCredential first, then AzureCliCredential
         try:
-            credential = DefaultAzureCredential()
+            credential = DefaultAzureCredential(
+                process_timeout=get_runtime_settings().azure_cli_timeout
+            )
             credential.get_token("https://cosmos.azure.com/.default")
         except Exception:
             logger.info("DefaultAzureCredential failed, falling back to AzureCliCredential")
-            credential = AzureCliCredential()
+            credential = AzureCliCredential(
+                process_timeout=get_runtime_settings().azure_cli_timeout
+            )
 
         client = CosmosClient(url=COSMOS_ENDPOINT, credential=credential)
         database = client.get_database_client(COSMOS_DATABASE)

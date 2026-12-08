@@ -224,6 +224,7 @@ export function EditView() {
   const [courseLevel, setCourseLevel] = useState("");
   const [courseSpan, setCourseSpan] = useState("");
   const [courseNotes, setCourseNotes] = useState("");
+  const [teacherInstructions, setTeacherInstructions] = useState("");
   const [courseCode, setCourseCode] = useState("");
   const [prerequisites, setPrerequisites] = useState<string[]>([]);
   
@@ -270,6 +271,7 @@ export function EditView() {
     courseLevel: string;
     courseSpan: string;
     courseNotes: string;
+    teacherInstructions: string;
     courseCode: string;
     prerequisites: string[];
     textbooks: TextbookEntry[];
@@ -417,7 +419,7 @@ export function EditView() {
   // Companion history is keyed to the TA, never a possibly shared material session.
   const companionForm: CreateFormState = {
     sessionUuid: `edit:${agentId}`,
-    courseName, courseLevel, courseSpan, courseNotes, courseCode, prerequisites,
+    courseName, courseLevel, courseSpan, courseNotes, teacherInstructions, courseCode, prerequisites,
     courseUrls, textbooks, conversationStarters, kbUploads,
     agentImageFile, agentImagePreview, agentAvatar, courseDescFile: null,
   };
@@ -508,6 +510,7 @@ export function EditView() {
           setCourseLevel(details.courseLevel || "");
           setCourseSpan(details.courseDuration || "");
           setCourseNotes(details.additionalContext || "");
+          setTeacherInstructions(details.teacherInstructions ?? "");
           setCourseCode(details.courseCode || "");
           setAgentAvatar(details.agentAvatar ?? null);
           setPrerequisites(details.prerequisites || []);
@@ -560,6 +563,7 @@ export function EditView() {
             courseLevel: details.courseLevel || "",
             courseSpan: details.courseDuration || "",
             courseNotes: details.additionalContext || "",
+            teacherInstructions: details.teacherInstructions ?? "",
             courseCode: details.courseCode || "",
             prerequisites: details.prerequisites || [],
             textbooks: (details.textbooks as TextbookEntry[]) || [],
@@ -597,6 +601,7 @@ export function EditView() {
       courseLevel !== iv.courseLevel ||
       courseSpan !== iv.courseSpan ||
       courseNotes !== iv.courseNotes ||
+      teacherInstructions !== iv.teacherInstructions ||
       courseCode !== iv.courseCode ||
       JSON.stringify(prerequisites) !== JSON.stringify(iv.prerequisites) ||
       JSON.stringify(textbooks) !== JSON.stringify(iv.textbooks) ||
@@ -609,7 +614,7 @@ export function EditView() {
       kbFilesToDelete.length > 0 ||
       agentImageFile !== null
     );
-  }, [courseName, courseLevel, courseSpan, courseNotes, courseCode, prerequisites, textbooks, courseUrls, conversationStarters, agentAvatar, agentImageUrl, agentImagePreview, kbUploads, kbFilesToDelete, agentImageFile]);
+  }, [courseName, courseLevel, courseSpan, courseNotes, teacherInstructions, courseCode, prerequisites, textbooks, courseUrls, conversationStarters, agentAvatar, agentImageUrl, agentImagePreview, kbUploads, kbFilesToDelete, agentImageFile]);
 
   /* --------- Soft delete handlers (remove from UI, delete on save) --------- */
 
@@ -775,6 +780,7 @@ export function EditView() {
         courseLevel !== iv.courseLevel ||
         courseSpan !== iv.courseSpan ||
         courseNotes !== iv.courseNotes ||
+        teacherInstructions !== iv.teacherInstructions ||
         JSON.stringify(courseUrls) !== JSON.stringify(iv.courseUrls);
 
       let regenResult: { description?: string; conversation_starters?: any[]; learning_prompt_length?: number; exam_prompt_length?: number; instructions_length?: number } = {};
@@ -785,6 +791,7 @@ export function EditView() {
           courseLevel: courseLevel || undefined,
           courseDuration: courseSpan || undefined,
           additionalContext: courseNotes || undefined,
+          teacherInstructions,
           courseUrls: courseUrls.length > 0 ? courseUrls.map((u) => u.url) : undefined,
         });
         console.log(`[EditView] Prompt regenerated: learning=${regenResult.learning_prompt_length} chars, exam=${regenResult.exam_prompt_length} chars, total=${regenResult.instructions_length} chars`);
@@ -811,6 +818,7 @@ export function EditView() {
         courseLevel,
         courseDuration: courseSpan,
         additionalContext: courseNotes,
+        teacherInstructions,
         courseCode,
         prerequisites,
         textbooks,
@@ -821,7 +829,7 @@ export function EditView() {
         // Filter out starters with empty title AND empty prompt
         conversationStarters: (JSON.stringify(conversationStarters) !== JSON.stringify(initialValuesRef.current?.conversationStarters)
           ? conversationStarters
-          : (regenResult.conversation_starters || conversationStarters)
+          : (regenResult.conversation_starters?.length ? regenResult.conversation_starters : conversationStarters)
         ).filter((s: { title: string; prompt: string }) => s.title.trim() || s.prompt.trim()),
         agentImageUrl: finalImageUrl,  // Store blob storage URL
         agentAvatar,
@@ -1155,6 +1163,8 @@ export function EditView() {
             setCourseSpan={setCourseSpan}
             courseNotes={courseNotes}
             setCourseNotes={setCourseNotes}
+            teacherInstructions={teacherInstructions}
+            setTeacherInstructions={setTeacherInstructions}
             courseCode={courseCode}
             setCourseCode={setCourseCode}
             prerequisites={prerequisites}
@@ -1453,6 +1463,8 @@ export function EditView() {
                 setCourseSpan={setCourseSpan}
                 courseNotes={courseNotes}
                 setCourseNotes={setCourseNotes}
+                teacherInstructions={teacherInstructions}
+                setTeacherInstructions={setTeacherInstructions}
                 courseCode={courseCode}
                 setCourseCode={setCourseCode}
                 prerequisites={prerequisites}

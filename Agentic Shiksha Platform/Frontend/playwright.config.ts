@@ -5,7 +5,7 @@ if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Inv
 const baseURL = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
-  testMatch: ["config.spec.ts", "share-ta.spec.ts", "chat-persistence.spec.ts", "chat-response.spec.ts", "slides.spec.ts", "presentation-editor.spec.ts", "presentation-player.spec.ts", "presentation-narration.spec.ts", "companion-animations.spec.ts", "learner-profile.spec.ts", "learner-memory.spec.ts"],
+  testMatch: ["config.spec.ts", "share-ta.spec.ts", "chat-persistence.spec.ts", "chat-response.spec.ts", "slides.spec.ts", "presentation-editor.spec.ts", "presentation-player.spec.ts", "presentation-narration.spec.ts", "companion-animations.spec.ts", "learner-profile.spec.ts", "learner-memory.spec.ts", "teacher-instructions.spec.ts"],
   workers: 1,
   reporter: "list",
   outputDir: process.env.PLAYWRIGHT_OUTPUT_DIR || "test-results",

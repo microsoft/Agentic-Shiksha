@@ -31,6 +31,7 @@ class CourseCreationRequest(BaseModel):
     courseLevel: str | None = Field(default=None, max_length=200)
     courseDuration: str | None = Field(default=None, max_length=200)
     additionalContext: str | None = Field(default=None, max_length=160000)
+    teacherInstructions: str = Field(default="", max_length=10000)
     model: str | None = Field(default=None, max_length=160)
     createdById: str | None = Field(default=None, max_length=160)
     createdByName: str | None = Field(default=None, max_length=500)
@@ -99,7 +100,8 @@ class CurriculumResearchInput(BaseModel):
 
     course_name: str = Field(min_length=1, max_length=500)
     course_level: str = Field(default="", max_length=200)
-    additional_context: str = Field(default="", max_length=160000)
+    # Full description (160000), teacher instructions (10000), and section separator (27).
+    additional_context: str = Field(default="", max_length=170027)
     textbooks: list[CreationTextbook] = Field(default_factory=list, max_length=100)
 
 

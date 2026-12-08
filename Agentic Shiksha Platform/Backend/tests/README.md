@@ -4,9 +4,17 @@ Pytest regressions for the main backend. Cloud clients, model calls and persiste
 are mocked; some circuit tests additionally exercise an installed **local**
 ngspice binary. There is no requirement to start Uvicorn or authenticate to Azure.
 
+Directory invitation regressions in [test_identity_directory.py](test_identity_directory.py)
+check that responses use `displayName`, then `fullName`, then the saved invitation
+`name`, while preserving status codes, affiliation flags and authorization.
+
+[Teacher-instruction regressions](test_teacher_instructions.py) cover separate
+storage and regeneration, including initial curriculum generation and retries
+with the full accepted description and teacher-instruction lengths.
+
 ## Installation
 
-First create the Python 3.13.5 environment and install the service requirements using
+First create the Python 3.13.18 environment and install the service requirements using
 [the backend setup](../README.md#local-setup-powershell). Then, from
 `Agentic Shiksha Platform\Backend`:
 

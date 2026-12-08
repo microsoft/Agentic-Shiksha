@@ -172,6 +172,8 @@ type SetupPhaseProps = {
   setCourseSpan: (v: string) => void;
   courseNotes: string;
   setCourseNotes: (v: string) => void;
+  teacherInstructions: string;
+  setTeacherInstructions: (v: string) => void;
   courseCode: string;
   setCourseCode: (v: string) => void;
   prerequisites: string[];
@@ -274,6 +276,8 @@ export function SetupPhase(props: SetupPhaseProps) {
     setCourseSpan,
     courseNotes,
     setCourseNotes,
+    teacherInstructions,
+    setTeacherInstructions,
     courseCode,
     setCourseCode,
     prerequisites,
@@ -1000,6 +1004,24 @@ export function SetupPhase(props: SetupPhaseProps) {
                     <AlertCircle className="w-3 h-3" /> Course Description cannot be blank
                   </p>
                 )}
+                <div className="border-t border-neutral-700 my-1" />
+                <div className="space-y-2.5">
+                  <Label htmlFor="teacher-instructions" className="text-sm font-semibold text-neutral-100">
+                    Teacher instructions <span className="font-normal text-neutral-500">(optional)</span>
+                  </Label>
+                  <p id="teacher-instructions-help" className="text-xs text-neutral-500">
+                    Tell the TA how to teach. Saved edits update its instructions without resetting student chats.
+                  </p>
+                  <Textarea
+                    id="teacher-instructions"
+                    aria-describedby="teacher-instructions-help"
+                    className="min-h-[80px] text-sm resize-y !bg-neutral-900/80 !border !border-white/40 text-white placeholder:text-white/70 focus:!border-white/60 focus:ring-0 !py-3"
+                    placeholder="For example: Derive formulas before using them. Give hints before showing solutions."
+                    value={teacherInstructions}
+                    onChange={event => setTeacherInstructions(event.target.value)}
+                    maxLength={10000}
+                  />
+                </div>
               </div>
             </div>
 

@@ -1640,6 +1640,8 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
 }
 
 test("companion preserves long course notes through validation failure retry and undo", async ({ page }) => {
+  // Cold startup and a 70k-character fill need room; assertion timeouts stay unchanged.
+  test.setTimeout(60_000);
   await mockChat(page);
   const notes = "PRIVATE_COURSE_SENTINEL\n" + "Example course training objective.\n".repeat(2000) + "Final objective: test circuits safely.";
   const requests: Array<{ form: { courseNotes: string } }> = [];
@@ -3319,8 +3321,11 @@ test("background curriculum readiness notification clears when the panel opens",
   await page.clock.fastForward(5_000);
   const notice = page.getByText("Course curriculum is now available!", { exact: true });
   await expect(notice).toBeVisible();
-  await page.getByRole("button", { name: "TA actions", exact: true }).click();
-  await page.getByRole("menuitem", { name: /Course Curriculum/ }).click();
+  // Keep the toast visible while opening the panel, even when it covers the toolbar.
+  await notice.hover();
+  await page.getByRole("button", { name: "TA actions", exact: true }).press("Enter");
+  await expect(notice).toBeVisible();
+  await page.getByRole("menuitem", { name: /Course Curriculum/ }).press("Enter");
   const panel = page.getByRole("region", { name: "Course Curriculum", exact: true });
   await expect(panel.getByText("Ready module", { exact: true })).toBeVisible();
   await expect(notice).toHaveCount(0);

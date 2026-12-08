@@ -15,17 +15,24 @@ and the shared harness are not additional remote agents.
 
 ## Local setup (PowerShell)
 
-Start at the repository root with your **Python 3.13.5** interpreter selected
-(the existing activated Conda environment works). [Dockerfile](Dockerfile) pins
-the same **3.13.5** runtime. [CI](../../.github/workflows/ci.yml) tests both
-**3.11** and **3.13.5**, retaining the earlier compatibility baseline.
+Start at the repository root with your **Python 3.13.18** interpreter selected.
+[Dockerfile](Dockerfile) pins the same **3.13.18** runtime on Debian 12.
+[CI](../../.github/workflows/ci.yml) tests both **3.11** and **3.13.18**, retaining
+the earlier compatibility baseline. See the [interpreter setup](../../INSTALL.md#requirements)
+for source-only security releases and uv's interpreter catalog.
+The [legacy Conda export](agentic_shiksha_v1.yml) is a historical snapshot, not
+the current installation contract.
 
 ```powershell
 Set-Location "Agentic Shiksha Platform\Backend"
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install --require-hashes -r requirements.txt
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
+
+Alternatively, with uv **0.13.4** installed, use `uv sync --locked --no-dev`
+from this backend directory instead of the virtual-environment/pip steps.
+Both methods use `.venv`; environment configuration is still required.
 
 Populate your own development configuration before starting the server; example
 resource names are not working services. Existing environment files are not
@@ -260,12 +267,28 @@ are involved. The older speech-token route is unchanged.
 
 ## Dependencies and native programs
 
-[requirements.txt](requirements.txt) pins the runtime dependencies. Projects uses
+[pyproject.toml](pyproject.toml) and [uv.lock](uv.lock) are the canonical dependency
+manifest and complete lockfile. [requirements.txt](requirements.txt) is their
+runtime-only pip export, including all transitive pins, distribution hashes and
+Python/platform markers. It preserves the locked `cryptography` resolution and
+excludes development tools. Docker checks and exports the lock with uv, then
+installs the export with `uv pip sync --require-hashes --strict`.
+
+Regenerate the export with uv **0.13.4** from this backend directory after
+updating the manifest and lockfile; commit all three files together:
+
+```powershell
+uv export --locked --no-dev --format requirements-txt --output-file requirements.txt
+```
+
+Do not edit the generated requirements by hand.
+
+Projects uses
 the stable `2.4.0` SDK, the latest stable release compatible with the pinned
 OpenAI 2.x/LiteLLM stack: Projects `2.5.0` and later require OpenAI 3.x, while this
 LiteLLM release requires OpenAI below 3. OpenAI is explicit because
 Foundry's `get_openai_client()` requires it; `aiohttp` supplies the asynchronous
-Azure transport. There is no backend `pyproject.toml` or transitive lockfile.
+Azure transport.
 Install the full manifest rather than selecting only FastAPI: eager tool imports
 also load document, image and Azure SDK dependencies. `pytest` and `pytest-subtests`
 are installed separately for development, as in CI.
@@ -314,7 +337,18 @@ $env:TIKTOKEN_CACHE_DIR = $env:CUSTOM_TIKTOKEN_CACHE_DIR
 | Circuit simulation | `ngspice` on `PATH`; unavailable engines are reported rather than replaced with fabricated simulation results. |
 | Editable PowerPoint export | `python-pptx` from the manifest; **no Microsoft Office installation** is required. |
 
-The Linux image installs build tools, Poppler, TeX Live packages and ngspice itself.
+The Linux image uses Debian 12 (`bookworm`), applies available Debian package
+updates, and retains Poppler, TeX Live and ngspice. Build tools and uv stay in an
+intermediate stage; only `/app/.venv` is copied into the runtime stage, avoiding a
+second global application install or uv download cache.
+The final image also removes the base image's unused global pip/setuptools/wheel
+tools and their vendored dependencies; install application changes during builds,
+not interactively in the running container.
+`PIP_INDEX_URL` is a build argument, defaulting to public PyPI. An approved mirror
+can serve the same hash-verified packages without changing public lockfile URLs.
+Use `docker build --pull --no-cache` for security rebuilds so cached OS layers do
+not hide newly available patches. Scan the resulting image before release;
+a successful package update is not evidence that every CVE is resolved.
 Its command remains `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`, with
 `PORT=8080` by default. Setting `PORT` alone does not change the explicit local
 PowerShell command above.
@@ -347,8 +381,9 @@ Backend-scoped AI assistant instructions are maintained in
 contains configuration only; repository CI workflows are maintained separately in
 [.github/workflows/](../../.github/workflows/).
 
-The instructions cover the Python 3.13.5 runtime with Python 3.11
+The instructions cover the Python 3.13 runtime with Python 3.11
 compatibility, FastAPI, Foundry agents, Cosmos DB, Blob Storage, and AI Search.
+Current patch selections are declared in [.python-version](.python-version) and CI.
 When a rule must be broken, flag it rather than working around it silently. If an
 instruction conflicts with this README or [the contribution guide](../../CONTRIBUTING.md),
 those repository documents take precedence; update the instruction to prevent

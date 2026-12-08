@@ -11,6 +11,29 @@ underlying configuration.
 
 Creation is a separate flow in [../create/](../create).
 
+## Teacher instructions
+
+Both edit modes show the optional **Teacher instructions** field below Course
+Description. Changes remain local until **Update**. Editing only this field,
+removing a line, or clearing it triggers the same CACA -> prompt unifier -> named
+TA update used for course-description changes.
+
+The current description and faculty instructions are combined only for generation;
+they remain separate in saved setup data. Updates rebuild from current inputs,
+not the old prompt, so repeated saves do not accumulate old faculty text.
+Student conversations, their thread-specific requests, memory, and learning
+progress are not reset. This retains normal TA-update semantics; it does not
+erase old messages or remembered preferences.
+If regeneration returns no conversation starters, the saved starters are retained
+so another edit or clearing of teacher instructions remains possible.
+The frontend CI job runs [teacher-instructions.spec.ts](../../../teacher-instructions.spec.ts)
+alongside the chat, persistence and learner-profile regressions.
+
+Existing TAs start with an empty field and keep their original description.
+To separate existing instructions, cut those lines from Course Description and
+paste them into Teacher instructions before pressing **Update**. Copying instead
+of moving leaves a second source of those rules in the description.
+
 ## File indexing details
 
 Edit no longer displays the large material-processing panel above the form.
@@ -66,6 +89,6 @@ no saved material session; existing file-write restrictions remain in place.
 Run the focused browser regression from `Frontend` with
 `npx playwright test chat-persistence.spec.ts --grep "edit companion"`.
 
-Instructions and tool schemas are baked into a Foundry agent version, so a change here may
-require the agent to be re-provisioned rather than patched in place. Edits that only touch
-stored metadata apply immediately; edits that touch instructions or tools do not.
+Relevant course and faculty-instruction edits regenerate the current TA prompt
+and submit it through the existing named-agent update adapter, preserving its
+configured tools. Metadata-only edits skip that regeneration.

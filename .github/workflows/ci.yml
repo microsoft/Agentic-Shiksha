@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ['3.11', '3.13.5']
+        python-version: ['3.11', '3.13.18']
 
     # Placeholders only. azure_services/config.py resolves every required variable at
     # import time and raises if one is missing, so the suite cannot even be collected
@@ -93,7 +93,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
-          version: '0.12.18'
+          version: '0.13.4'
           enable-cache: true
           cache-dependency-glob: Agentic Shiksha Platform/Backend/uv.lock
 
@@ -117,7 +117,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ['3.11', '3.13.5']
+        python-version: ['3.11', '3.13.18']
     env:
       PYTHONPATH: ${{ github.workspace }}/Admin-Dashboard/backend
       UV_PYTHON: ${{ matrix.python-version }}
@@ -140,7 +140,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
-          version: '0.12.18'
+          version: '0.13.4'
           enable-cache: true
           cache-dependency-glob: Admin-Dashboard/backend/uv.lock
       - name: Install independent admin dependencies
@@ -183,7 +183,7 @@ jobs:
 
       - name: Verify chat and persistence contracts
         working-directory: Agentic Shiksha Platform/Frontend
-        run: npx playwright test chat-response.spec.ts chat-persistence.spec.ts learner-profile.spec.ts
+        run: npx playwright test chat-response.spec.ts chat-persistence.spec.ts learner-profile.spec.ts teacher-instructions.spec.ts
 
   admin-frontend:
     name: Admin frontend
@@ -237,4 +237,19 @@ jobs:
         run: |
           for image in agentic-shiksha/frontend:ci agentic-shiksha/admin-frontend:ci; do
             docker run --rm --network none --entrypoint nginx "$image" -t
+          done
+
+      - name: Assert build tools and caches stay out of API runtimes
+        run: |
+          for image in agentic-shiksha/backend:ci agentic-shiksha/admin-backend:ci; do
+            docker run --rm --network none --entrypoint sh "$image" -ec '
+              test ! -d /root/.cache/uv
+              test ! -d /root/.cache/pip
+              for tool in uv gcc pip pip3; do
+                if command -v "$tool" >/dev/null 2>&1; then
+                  echo "Unexpected build tool in runtime: $tool"
+                  exit 1
+                fi
+              done
+            '
           done

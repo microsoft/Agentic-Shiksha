@@ -19,6 +19,7 @@ from pydantic import ValidationError
 from backend.schemas.course_creation import CourseCreationRequest, CourseCreationState, CourseCreationStatus, CourseSpecification, CreatedCourse, CreationTextbook, CurriculumResearchInput, CurriculumResearchJob, CurriculumStatus
 from backend.schemas.course_materials import MaterialJob
 from utils import material_jobs
+from utils.prompt_unifier import combine_course_context
 
 
 logger = logging.getLogger(__name__)
@@ -54,7 +55,8 @@ def normalize_request(request: CourseCreationRequest, owner_id: str) -> CourseCr
 
 
 def request_digest(request: CourseCreationRequest) -> str:
-    return hashlib.sha256(request.model_dump_json().encode()).hexdigest()
+    excluded = {"teacherInstructions"} if not request.teacherInstructions else None
+    return hashlib.sha256(request.model_dump_json(exclude=excluded).encode()).hexdigest()
 
 
 def reserve_name(job: MaterialJob, name: str) -> None:
@@ -125,7 +127,8 @@ def generate_specification(request: CourseCreationRequest) -> CourseSpecificatio
 
     brief = json.dumps({
         "course_name": request.courseName, "level": request.courseLevel,
-        "duration": request.courseDuration, "description": request.additionalContext,
+        "duration": request.courseDuration,
+        "description": combine_course_context(request.additionalContext, request.teacherInstructions),
         "prerequisites": request.prerequisites,
     }, ensure_ascii=False)
     prompt = (PROMPTS / "course_creation_request_v1.md").read_text(encoding="utf-8").replace("{course_brief}", brief)
@@ -195,7 +198,7 @@ def create_foundry_agent(job: MaterialJob) -> str:
         return str(existing.version)
     if creation.agent_create_started:
         raise RuntimeError("A previous agent creation is awaiting confirmation")
-    context = request.additionalContext or ""
+    context = combine_course_context(request.additionalContext, request.teacherInstructions)
     if request.courseUrls:
         template = (PROMPTS / "teacher_resources_context_v1.md").read_text(encoding="utf-8")
         context += "\n\n" + template.replace("{urls}", "\n".join(f"- {url}" for url in request.courseUrls))
@@ -242,6 +245,7 @@ def persist_created_course(job: MaterialJob) -> None:
         "agentId": request.name, "agentKind": request.kind, "courseName": request.courseName,
         "courseLevel": request.courseLevel or "", "courseDuration": request.courseDuration or "",
         "additionalContext": request.additionalContext or "", "courseCode": request.courseCode or "",
+        "teacherInstructions": request.teacherInstructions,
         "prerequisites": request.prerequisites, "textbooks": [{"id": hashlib.sha256(f"{job.id}:{position}".encode()).hexdigest()[:16], **book.model_dump()} for position, book in enumerate(request.textbooks)],
         "vectorStoreId": request.indexName, "indexName": request.indexName, "knowledgeUrls": request.courseUrls,
         "conversationStarters": [starter.model_dump() for starter in request.conversationStarters],
@@ -260,7 +264,7 @@ def persist_created_course(job: MaterialJob) -> None:
             additional_context=request.additionalContext or "", session_uuid=job.session_uuid,
             manage_code=creation.manage_code, department_id=request.departmentId or "", course_code=request.courseCode or "",
             agent_image_url=request.agentImageUrl,
-            metadata={"creationJobId": job.id, "materialJobId": job.id, "agentAvatar": setup["agentAvatar"]},
+            metadata={"creationJobId": job.id, "materialJobId": job.id, "agentAvatar": setup["agentAvatar"], "teacherInstructions": request.teacherInstructions},
         )
     invalidate_agent_metadata(request.name)
     enqueue_curriculum(job)
@@ -426,7 +430,10 @@ def curriculum_inputs(course: dict, setup: dict) -> CurriculumResearchInput:
     return CurriculumResearchInput(
         course_name=setup.get("courseName") or course.get("courseName") or course["name"],
         course_level=setup.get("courseLevel") or course.get("courseLevel") or "",
-        additional_context=setup.get("additionalContext") or course.get("additionalContext") or "",
+        additional_context=combine_course_context(
+            setup.get("additionalContext") or course.get("additionalContext") or "",
+            setup.get("teacherInstructions", (course.get("metadata") or {}).get("teacherInstructions", "")),
+        ),
         textbooks=textbooks,
     )
 
@@ -502,7 +509,8 @@ def run_curriculum_research(research: CurriculumResearchJob) -> None:
         request = source.creation.request
         inputs = CurriculumResearchInput(
             course_name=request.courseName, course_level=request.courseLevel or "",
-            additional_context=request.additionalContext or "", textbooks=request.textbooks,
+            additional_context=combine_course_context(request.additionalContext, request.teacherInstructions),
+            textbooks=request.textbooks,
         )
     if research.mode == "threshold":
         from backend.main import _background_threshold_concept_research

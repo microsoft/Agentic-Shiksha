@@ -1,4 +1,4 @@
-FROM python:3.11.18-slim-trixie AS base
+FROM python:3.15.2-slim-trixie AS base
 
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 \
